@@ -1,6 +1,6 @@
 import { adminDb } from '../config/supabase.js';
 import { env } from '../config/env.js';
-import { askGemini } from '../services/gemini.js';
+import { askGrok } from '../services/grok.js';
 import { HttpError, cleanString, requireFields } from '../utils/httpError.js';
 
 // ---------- Reviews ----------
