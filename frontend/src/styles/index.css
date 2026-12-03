@@ -1,0 +1,27 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { scroll-behavior: smooth; }
+  body { background: #0A0A0A; }
+}
+
+@layer components {
+  /* VALETTE-style outlined and solid buttons on the black editorial hero */
+  .btn-solid {
+    @apply inline-flex items-center justify-center bg-white text-black px-7 py-3 font-mono text-xs tracking-[0.2em] uppercase hover:bg-bone transition;
+  }
+  .btn-outline {
+    @apply inline-flex items-center justify-center border border-white/80 text-white px-7 py-3 font-mono text-xs tracking-[0.2em] uppercase hover:bg-white hover:text-black transition;
+  }
+  .glass {
+    @apply bg-white/10 backdrop-blur-xl border border-white/20 shadow-[0_8px_32px_rgba(0,0,0,0.35)];
+  }
+  .section-title {
+    @apply font-display text-3xl md:text-4xl uppercase tracking-tight;
+  }
+  .field {
+    @apply w-full bg-charcoal border border-white/10 px-4 py-3 text-sm focus:outline-none focus:border-white/60;
+  }
+}
