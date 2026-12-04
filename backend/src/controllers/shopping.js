@@ -153,54 +153,41 @@ export async function removeFromWishlist(req, res) {
 // ---------- Checkout and orders ----------
 
 // POST /api/orders { address: {fullName, phone, line1, line2?, city, state, postalCode} }
-// Cash on delivery only for now. Validates stock, writes the order, decrements inventory, clears the cart.
+// Cash on delivery only. The database function does the stock check, order, inventory and cart
+// clearing in one transaction, so a failure leaves nothing half-written.
 export async function placeOrder(req, res) {
   const address = req.body?.address;
   requireFields(address || {}, ['fullName', 'phone', 'line1', 'city', 'state', 'postalCode']);
 
   const cart = await loadCart(req.user.id);
   if (!cart.items.length) throw new HttpError(400, 'Your cart is empty.');
+
+  // Quick check for a friendly message. The database re-checks under a lock.
   for (const item of cart.items) {
     if (item.quantity > item.stock) {
       throw new HttpError(409, `"${item.name}" (${item.size}, ${item.color}) only has ${item.stock} left.`);
     }
   }
 
-  const orderNumber = `SS${Date.now().toString(36).toUpperCase()}${Math.random().toString(36).slice(2, 5).toUpperCase()}`;
-  const { data: order, error: oErr } = await adminDb.from('orders').insert({
-    user_id: req.user.id,
-    order_number: orderNumber,
-    status: 'placed',
-    subtotal: cart.subtotal,
-    shipping_fee: cart.shipping,
-    total: cart.total,
-    shipping_address: address,
-  }).select('id, order_number, total').single();
-  if (oErr) throw oErr;
+  const { data, error } = await adminDb.rpc('place_order', {
+    p_user: req.user.id,
+    p_address: address,
+    p_items: cart.items.map((i) => ({
+      product_id: i.productId,
+      variant_id: i.variantId,
+      product_name: i.name,
+      size: i.size,
+      color: i.color,
+      unit_price: i.price,
+      quantity: i.quantity,
+    })),
+    p_subtotal: cart.subtotal,
+    p_shipping: cart.shipping,
+  });
+  if (error) throw new HttpError(409, error.message);
 
-  const { error: iErr } = await adminDb.from('order_items').insert(cart.items.map((i) => ({
-    order_id: order.id,
-    product_id: i.productId,
-    variant_id: i.variantId,
-    product_name: i.name,
-    size: i.size,
-    color: i.color,
-    unit_price: i.price,
-    quantity: i.quantity,
-  })));
-  if (iErr) throw iErr;
-
-  await adminDb.from('payments').insert({ order_id: order.id, method: 'cod', status: 'pending', amount: cart.total });
-
-  for (const item of cart.items) {
-    await adminDb.from('product_variants').update({ stock: item.stock - item.quantity }).eq('id', item.variantId);
-  }
-  const cartId = await ensureCart(req.user.id);
-  await adminDb.from('cart_items').delete().eq('cart_id', cartId);
-
-  res.status(201).json({ data: order });
+  res.status(201).json({ data });
 }
-
 // GET /api/orders
 export async function listOrders(req, res) {
   const { data, error } = await adminDb
