@@ -148,3 +148,42 @@ export async function listInventory(_req, res) {
   if (error) throw error;
   res.json({ data });
 }
+
+// POST /api/admin/images { productId, fileName, contentType, data (base64 data URL) }
+export async function uploadProductImage(req, res) {
+  requireFields(req.body || {}, ['productId', 'data']);
+  const { productId, fileName, contentType, data } = req.body;
+
+  const type = contentType || 'image/jpeg';
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(type)) {
+    throw new HttpError(400, 'Use a JPG, PNG or WebP image.');
+  }
+  const buffer = Buffer.from(String(data).replace(/^data:[^;]+;base64,/, ''), 'base64');
+  if (buffer.length > 5 * 1024 * 1024) throw new HttpError(413, 'Image must be under 5 MB.');
+
+  const ext = type === 'image/png' ? 'png' : type === 'image/webp' ? 'webp' : 'jpg';
+  const safeName = cleanString(fileName, 60).replace(/[^a-z0-9.-]/gi, '_') || 'photo';
+  const path = `${productId}/${Date.now()}-${safeName}.${ext}`;
+
+  const { error: upErr } = await adminDb.storage
+    .from('product-images')
+    .upload(path, buffer, { contentType: type, upsert: false });
+  if (upErr) throw upErr;
+
+  const { data: pub } = adminDb.storage.from('product-images').getPublicUrl(path);
+
+  // The first photo for a product becomes its main photo
+  const { count } = await adminDb
+    .from('product_images').select('id', { count: 'exact', head: true }).eq('product_id', productId);
+
+  const { data: row, error } = await adminDb.from('product_images').insert({
+    product_id: productId,
+    image_url: pub.publicUrl,
+    alt_text: cleanString(fileName, 120),
+    sort_order: count || 0,
+    is_primary: (count || 0) === 0,
+  }).select('*').single();
+  if (error) throw error;
+
+  res.status(201).json({ data: row });
+}

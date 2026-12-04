@@ -6,7 +6,7 @@ const STATUSES = ['placed', 'confirmed', 'shipped', 'delivered', 'cancelled'];
 // Admin dashboard. Every call is re-checked by the backend (requireAdmin) and by database policies.
 export default function Admin() {
   const [tab, setTab] = useState('overview');
- const tabs = ['overview', 'products', 'inventory', 'orders', 'reviews'];
+ const tabs = ['overview', 'products', 'inventory', 'photos', 'orders', 'reviews'];
 
   return (
     <div className="max-w-7xl mx-auto px-4 md:px-8 py-10">
@@ -21,6 +21,7 @@ export default function Admin() {
       {tab === 'orders' && <Orders />}
       {tab === 'reviews' && <Reviews />}
       {tab === 'inventory' && <Inventory />}
+      {tab === 'photos' && <Photos />}
     </div>
   );
 }
@@ -232,5 +233,68 @@ function InventoryRow({ row, onSave, saved }) {
         <button onClick={() => onSave(row.id, value)} className="btn-outline px-4 py-2">{saved ? 'Saved' : 'Save'}</button>
       </div>
     </li>
+  );
+}
+
+
+
+function Photos() {
+  const [products, setProducts] = useState([]);
+  const [productId, setProductId] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    api('/products?limit=60')
+      .then((r) => {
+        setProducts(r.data);
+        if (r.data[0]) setProductId(r.data[0].id);
+      })
+      .catch((e) => setError(e.message));
+  }, []);
+
+  async function upload(e) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !productId) return;
+    if (file.size > 5 * 1024 * 1024) return setError('Please choose an image under 5 MB.');
+
+    setBusy(true);
+    setError('');
+    setMsg('');
+    try {
+      const data = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error('Could not read that file.'));
+        reader.readAsDataURL(file);
+      });
+      await api('/admin/images', {
+        method: 'POST',
+        body: { productId, fileName: file.name, contentType: file.type, data },
+      });
+      setMsg('Photo uploaded. Refresh the product page to see it.');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="space-y-6 max-w-md">
+      <ErrorLine msg={error} />
+      <select className="field" value={productId} onChange={(e) => setProductId(e.target.value)}>
+        {products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+      </select>
+      <label className="btn-solid cursor-pointer inline-flex">
+        {busy ? 'Uploading…' : 'Choose photo'}
+        <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden"
+          onChange={upload} disabled={busy || !productId} />
+      </label>
+      {msg && <p className="text-sm text-ash">{msg}</p>}
+      <p className="text-ash text-xs">The first photo becomes the main photo. JPG, PNG or WebP, under 5 MB.</p>
+    </div>
   );
 }
