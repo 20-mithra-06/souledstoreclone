@@ -6,7 +6,7 @@ const STATUSES = ['placed', 'confirmed', 'shipped', 'delivered', 'cancelled'];
 // Admin dashboard. Every call is re-checked by the backend (requireAdmin) and by database policies.
 export default function Admin() {
   const [tab, setTab] = useState('overview');
-  const tabs = ['overview', 'products', 'orders', 'reviews'];
+ const tabs = ['overview', 'products', 'inventory', 'orders', 'reviews'];
 
   return (
     <div className="max-w-7xl mx-auto px-4 md:px-8 py-10">
@@ -20,6 +20,7 @@ export default function Admin() {
       {tab === 'products' && <Products />}
       {tab === 'orders' && <Orders />}
       {tab === 'reviews' && <Reviews />}
+      {tab === 'inventory' && <Inventory />}
     </div>
   );
 }
@@ -182,5 +183,54 @@ function Reviews() {
         ))}
       </ul>
     </div>
+  );
+}
+
+function Inventory() {
+  const [rows, setRows] = useState([]);
+  const [error, setError] = useState('');
+  const [savedId, setSavedId] = useState('');
+
+  useEffect(() => {
+    api('/admin/inventory').then((r) => setRows(r.data)).catch((e) => setError(e.message));
+  }, []);
+
+  async function save(id, stock) {
+    try {
+      await api(`/admin/variants/${id}/stock`, { method: 'PATCH', body: { stock: Number(stock) } });
+      setRows((r) => r.map((x) => (x.id === id ? { ...x, stock: Number(stock) } : x)));
+      setSavedId(id);
+      setTimeout(() => setSavedId(''), 1500);
+    } catch (e) {
+      setError(e.message);
+    }
+  }
+
+  return (
+    <div>
+      <ErrorLine msg={error} />
+      <p className="text-ash text-sm mb-4">Lowest stock first. Change a number and press Save.</p>
+      <ul className="divide-y divide-white/10">
+        {rows.map((r) => (
+          <InventoryRow key={r.id} row={r} onSave={save} saved={savedId === r.id} />
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function InventoryRow({ row, onSave, saved }) {
+  const [value, setValue] = useState(row.stock);
+  return (
+    <li className="py-3 flex flex-wrap items-center justify-between gap-4">
+      <div className="text-sm">
+        <p>{row.products?.name}</p>
+        <p className="text-ash text-xs">{row.size} · {row.color}</p>
+      </div>
+      <div className="flex items-center gap-3">
+        <input type="number" min="0" className="field w-24 py-2" value={value} onChange={(e) => setValue(e.target.value)} />
+        <button onClick={() => onSave(row.id, value)} className="btn-outline px-4 py-2">{saved ? 'Saved' : 'Save'}</button>
+      </div>
+    </li>
   );
 }

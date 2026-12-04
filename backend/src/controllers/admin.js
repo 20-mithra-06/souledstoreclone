@@ -137,3 +137,14 @@ export async function deleteReview(req, res) {
   if (error) throw error;
   res.status(204).end();
 }
+
+// GET /api/admin/inventory: every size and colour with its stock, lowest first
+export async function listInventory(_req, res) {
+  const { data, error } = await adminDb
+    .from('product_variants')
+    .select('id, size, color, stock, products(name)')
+    .order('stock', { ascending: true })
+    .limit(500);
+  if (error) throw error;
+  res.json({ data });
+}
