@@ -52,7 +52,7 @@ async function catalogueContext({ gender, budget, limit = 40 }) {
 export async function aiStylist(req, res) {
   const { occasion = 'everyday', gender, styles = [], colors = [], budget } = req.body || {};
   const catalogue = await catalogueContext({ gender, budget });
-  const answer = await askGemini({
+  const answer = await askGrok({
     system: STYLIST_SYSTEM,
     prompt: `Occasion: ${cleanString(occasion, 60)}
 Preferred styles: ${[].concat(styles).slice(0, 5).join(', ') || 'any'}
@@ -71,7 +71,7 @@ Suggest one complete look (top, bottom, footwear, accessory) with product names 
 export async function aiOutfits(req, res) {
   const { occasion = 'casual', gender = 'men', palette = [] } = req.body || {};
   const catalogue = await catalogueContext({ gender });
-  const answer = await askGemini({
+  const answer = await askGrok({
     system: STYLIST_SYSTEM,
     prompt: `Create three outfit combinations for the occasion "${cleanString(occasion, 60)}".
 Colour palette: ${[].concat(palette).slice(0, 5).join(', ') || 'open'}.
@@ -99,7 +99,7 @@ export async function aiChat(req, res) {
   }
 
   const catalogue = await catalogueContext({ limit: 30 });
-  const answer = await askGemini({
+  const answer = await askGrok({
     system: `You are SoulStore's fashion assistant. Answer fashion questions, suggest products from the SoulStore catalogue below, and give occasion-based outfit advice. Decline unrelated topics briefly.\n\nCatalogue:\n${catalogue}`,
     prompt: message,
   });
