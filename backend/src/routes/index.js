@@ -3,9 +3,9 @@ import { requireAuth, requireAdmin } from '../middleware/auth.js';
 import * as products from '../controllers/products.js';
 import * as shopping from '../controllers/shopping.js';
 import * as admin from '../controllers/admin.js';
+import * as addresses from '../controllers/addresses.js';
 import * as community from '../controllers/community.js';
 import { adminDb } from '../config/supabase.js';
-
 const router = Router();
 
 // Passes async errors to the error handler so the server never crashes on a failed request.
@@ -27,6 +27,10 @@ router.get('/me', requireAuth, wrap(async (req, res) => {
 }));
 
 router.patch('/me', requireAuth, wrap(async (req, res) => {
+  // Address book
+router.get('/addresses', requireAuth, wrap(addresses.listAddresses));
+router.post('/addresses', requireAuth, wrap(addresses.createAddress));
+router.delete('/addresses/:id', requireAuth, wrap(addresses.deleteAddress));
   const { full_name, phone } = req.body || {};
   const { data, error } = await adminDb.from('profiles')
     .update({ full_name: full_name ?? undefined, phone: phone ?? undefined })
